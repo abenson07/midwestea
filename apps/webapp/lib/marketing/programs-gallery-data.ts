@@ -50,7 +50,7 @@ export const programGalleryPanels: ProgramGalleryPanel[] = [
     classLabel: "Next class starts",
     classDate: "January 12/13",
     priceNote:
-      "This 12-month, state-approved Paramedic program helps you earn advanced certification on a shift-friendly schedule — all for $0.",
+      "This 12-month, state-approved Paramedic program helps you earn advanced certification on a shift-friendly schedule — all for $8,800.",
     href: "/paramedic",
     image: "/images/paramedic-hero-vid.avif",
   },

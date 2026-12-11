@@ -1,11 +1,14 @@
 'use client';
 
+import { isParamedic, PAYMENT_PLAN_NOTE } from '@/lib/paramedic-display';
+
 interface CheckoutPaymentScheduleProps {
   hasTuition: boolean;
   registrationFee?: number; // in cents
   price?: number; // in cents
   invoice1DueDate?: string;
   invoice2DueDate?: string;
+  courseCode?: string;
 }
 
 export default function CheckoutPaymentSchedule({
@@ -13,7 +16,8 @@ export default function CheckoutPaymentSchedule({
   registrationFee,
   price,
   invoice1DueDate,
-  invoice2DueDate
+  invoice2DueDate,
+  courseCode
 }: CheckoutPaymentScheduleProps) {
   const hasPrice = !!(price && price > 0);
 
@@ -216,7 +220,9 @@ export default function CheckoutPaymentSchedule({
                 color: 'var(--semantics-text, #191920)'
               }}
             >
-              The remainder of your tuition will be {formatCurrency(price!)} and due in two installments.
+              {isParamedic(courseCode)
+                ? PAYMENT_PLAN_NOTE
+                : <>The remainder of your tuition will be {formatCurrency(price!)} and due in two installments.</>}
             </p>
             <div
               style={{

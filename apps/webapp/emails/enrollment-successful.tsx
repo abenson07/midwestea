@@ -95,7 +95,15 @@ export default function EnrollmentSuccessful({
               }
               description={
                 installments!.length === 1 ? (
-                  <>Your registration fee is paid! Your next payment is {remainingCost}.</>
+                  <>
+                    Your registration fee is paid! Your next payment is {remainingCost}.
+                    {content.paymentNote && (
+                      <>
+                        <br />
+                        {content.paymentNote}
+                      </>
+                    )}
+                  </>
                 ) : (
                   <>
                     Your registration fee is paid! The remaining class cost is {remainingCost},
@@ -116,6 +124,12 @@ export default function EnrollmentSuccessful({
             <div style={{ marginTop: 16 }}>
               <GhostLinkButton href={invoicesUrl}>See invoices</GhostLinkButton>
             </div>
+          </div>
+        )}
+
+        {!hasInstallments && content.paymentNote && (
+          <div style={{ marginBottom: 24 }}>
+            <DetailItem title="Payment plan" description={content.paymentNote} />
           </div>
         )}
 

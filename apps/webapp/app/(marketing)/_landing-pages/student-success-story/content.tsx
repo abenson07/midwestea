@@ -193,7 +193,7 @@ export const gregStoryContent: StudentSuccessStoryContent = {
       {
         title: "What's the total cost and payment structure?",
         answer:
-          "$8,800 total, with a three-payment plan ($300 registration + $1,000 + $1,000, remaining balance structured across the program).",
+          "$8,800 total. $300 to register, $1,500 before class, and a personalized payment plan for the rest.",
       },
     ],
     button: { title: "Talk to admissions" },

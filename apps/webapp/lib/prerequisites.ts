@@ -17,6 +17,7 @@ import {
   getInvoiceDisplayStatus,
   type StudentInvoice,
 } from "@/lib/student-billing";
+import { isParamedic } from "@/lib/paramedic-display";
 
 /**
  * Fetch all non-archived prerequisite types from the catalog, ordered by name.
@@ -465,13 +466,18 @@ function deriveSummaryLabel(evaluation: PrerequisiteEvaluation): string {
  * -- never consulted by prerequisite evaluation or access gating.
  */
 function derivePaymentStatusLabel(invoices: StudentInvoice[]): string {
-  const statuses = invoices.map((invoice) => getInvoiceDisplayStatus(invoice));
+  // Paramedic staff void bills as part of setting each student's plan, so
+  // voided bills are ignored there and a paid-up student reads "Up to date".
+  const paramedic = invoices.length > 0 && isParamedic(invoices[0].course_code);
+  const statuses = invoices
+    .map((invoice) => getInvoiceDisplayStatus(invoice))
+    .filter((status) => !paramedic || status !== "cancelled");
 
   if (statuses.some((status) => status === "past_due")) {
     return "Past due";
   }
   if (statuses.length > 0 && statuses.every((status) => status === "paid")) {
-    return "All paid";
+    return paramedic ? "Up to date" : "All paid";
   }
   if (statuses.some((status) => status === "paid")) {
     return "Partially paid";
