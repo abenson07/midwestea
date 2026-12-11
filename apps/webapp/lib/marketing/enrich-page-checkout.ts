@@ -12,13 +12,17 @@ import {
   getMarketingPricingByCourseCodes,
   getMarketingPricingForRoute,
   getProgramPriceCents,
-  getInstallmentSchedule,
   getRegisterPriceCents,
   getTotalPriceCents,
   type MarketingPricing,
 } from "@/lib/marketing/marketing-pricing";
 import { homeCourseSlides } from "@/lib/marketing/home-page-data";
 import { ParamedicPricingDefaults } from "@/components/marketing/paramedic-pricing";
+import {
+  isParamedic,
+  PARAMEDIC_FIRST_PAYMENT_FALLBACK_CENTS,
+  PARAMEDIC_TOTAL_CENTS,
+} from "@/lib/paramedic-display";
 
 /** Shallow-clone section props so React nodes in content are preserved. */
 function cloneSectionProps(section: PageSection): PageSection {
@@ -43,10 +47,14 @@ function applyPricingToProps(
     registrationFee: pricing.registrationFee,
   };
   const registrationFee = formatPriceFromCents(getRegisterPriceCents(priceFields));
-  const programPriceCents = getProgramPriceCents(priceFields);
+  // Paramedic's class price only drives billing; the program total shown is fixed.
+  const paramedic = isParamedic(pricing.courseCode);
+  const programPriceCents = paramedic
+    ? PARAMEDIC_TOTAL_CENTS
+    : getProgramPriceCents(priceFields);
   const programPrice = formatWholeDollarsFromCents(programPriceCents);
   const programPriceProse = formatPriceForProse(programPriceCents);
-  const hasSplitPricing = getTotalPriceCents(priceFields) != null;
+  const hasSplitPricing = paramedic || getTotalPriceCents(priceFields) != null;
   const isWaitlist = pricing.mode === "waitlist";
 
   if (props.courseHeader && typeof props.courseHeader === "object") {
@@ -119,44 +127,37 @@ function applyParamedicPricingToProps(
     registrationFee: pricing.registrationFee,
   };
   const regCents = getRegisterPriceCents(priceFields);
-  const schedule = getInstallmentSchedule(pricing.price, pricing.classStartDate);
+  // Same split as the real first bill (lib/enrollments.ts): half the class price.
+  const firstPaymentCents =
+    pricing.price != null && pricing.price > 0
+      ? Math.floor(pricing.price / 2)
+      : PARAMEDIC_FIRST_PAYMENT_FALLBACK_CENTS;
 
   const defaults = ParamedicPricingDefaults;
+  const regLabel = `$${formatPriceForProse(regCents ?? 30_000)}`;
+  const firstLabel = `$${formatPriceForProse(firstPaymentCents)}`;
+
   const payments = [...defaults.payments];
-  if (regCents != null) {
-    payments[0] = {
-      ...payments[0],
-      amount: `$${formatPriceForProse(regCents)} registration fee`,
-    };
-  }
+  payments[0] = { ...payments[0], amount: `${regLabel} registration fee` };
+  payments[1] = { ...payments[1], amount: firstLabel };
 
-  if (schedule) {
-    payments[1] = {
-      ...payments[1],
-      amount: `$${formatPriceForProse(schedule.firstCents)}`,
-      note: "",
-    };
-    payments[2] = {
-      ...payments[2],
-      amount: `$${formatPriceForProse(schedule.secondCents)}`,
-      note: "",
-    };
-  }
-
-  const included = { ...defaults.included };
-  if (schedule) {
-    const totalFormatted = (schedule.totalCents / 100).toLocaleString("en-US", {
-      minimumFractionDigits: 2,
-      maximumFractionDigits: 2,
-    });
-    included.footerAmount = `$${totalFormatted}`;
-  }
+  const totalFormatted = (PARAMEDIC_TOTAL_CENTS / 100).toLocaleString("en-US", {
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 
   props.heading = defaults.heading;
-  props.intro = defaults.intro;
+  props.intro = paramedicPricingIntro(regLabel, firstLabel);
   props.payments = payments;
-  props.included = { ...included, items: defaults.included.items };
+  props.included = {
+    ...defaults.included,
+    footerAmount: `$${totalFormatted}`,
+  };
   props.excluded = defaults.excluded;
+}
+
+function paramedicPricingIntro(regLabel: string, firstLabel: string): string {
+  return `Register today for ${regLabel}. Your first tuition payment of ${firstLabel} is due 3 weeks before class, and we'll build a plan for the rest that works for you.`;
 }
 
 async function enrichCourseGallerySections(
@@ -254,10 +255,12 @@ async function enrichProgramGallerySections(
         if (!pricing) return program;
 
         const programPriceProse = formatPriceForProse(
-          getProgramPriceCents({
-            price: pricing.price,
-            registrationFee: pricing.registrationFee,
-          })
+          isParamedic(courseCode)
+            ? PARAMEDIC_TOTAL_CENTS
+            : getProgramPriceCents({
+                price: pricing.price,
+                registrationFee: pricing.registrationFee,
+              })
         );
         let priceNote = program.priceNote;
         if (

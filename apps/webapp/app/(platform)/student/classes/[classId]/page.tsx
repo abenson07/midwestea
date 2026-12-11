@@ -19,6 +19,7 @@ import {
   payAllRemaining,
   type StudentInvoice,
 } from "@/lib/student-billing";
+import { hideVoidedParamedicBills } from "@/lib/paramedic-display";
 import { formatCurrency } from "@midwestea/utils";
 
 function formatDueDate(dateString: string | null | undefined) {
@@ -64,7 +65,9 @@ export default function StudentClassDetailPage() {
       setRow(match);
       const group = (groups || []).find((item) => item.classId === classId);
       setLinks(group?.links || []);
-      setInvoices((fetchedInvoices || []).filter((invoice) => invoice.class_id === classId));
+      setInvoices(
+        hideVoidedParamedicBills(fetchedInvoices || []).filter((invoice) => invoice.class_id === classId)
+      );
       setLoading(false);
     };
     load();

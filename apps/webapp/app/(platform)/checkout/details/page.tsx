@@ -568,6 +568,7 @@ function CheckoutDetailsContent() {
           price={classData.price || undefined}
           invoice1DueDate={(classData as any)['invoice_1_due_date'] || undefined}
           invoice2DueDate={(classData as any)['invoice_2_due_date'] || undefined}
+          courseCode={classData.course_code || undefined}
         />
       </div>
       )}

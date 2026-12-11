@@ -128,25 +128,25 @@ export const ParamedicPricing = (props: ParamedicPricingProps) => {
 };
 
 export const ParamedicPricingDefaults: Props = {
-  heading: "Three easy payments",
+  heading: "Personalized payment plans",
   intro:
-    "Split your program cost into three simple payments — register today and pay the rest on a schedule that works around your class dates.",
+    "Register today for $300. Your first tuition payment of $1,500 is due 3 weeks before class, and we'll build a plan for the rest that works for you.",
   payments: [
     {
       label: "Due Today:",
-      amount: "$50 registration fee",
+      amount: "$300 registration fee",
       note: "Due at enrollment, non-refundable",
       emphasized: true,
     },
     {
-      label: "Payment 1:",
-      amount: "Half of tuition",
-      note: "",
+      label: "First payment:",
+      amount: "$1,500",
+      note: "Due 3 weeks before class starts",
     },
     {
-      label: "Payment 2:",
-      amount: "Half of tuition",
-      note: "",
+      label: "Remaining tuition:",
+      amount: "Personalized payment plan",
+      note: "A representative will contact you to set up your plan",
     },
   ],
   included: {

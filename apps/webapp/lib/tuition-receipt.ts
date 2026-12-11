@@ -10,6 +10,7 @@ import {
   formatDate,
   renderTemplate,
 } from './email';
+import { isParamedic, PAYMENT_PLAN_NOTE } from './paramedic-display';
 
 /**
  * Receipt for payments on the tuition invoices (tuition_a / tuition_b / custom).
@@ -58,9 +59,11 @@ export async function sendTuitionReceiptEmail(transactionIds: string[]): Promise
     validateEmail(email, 'student email');
 
     let programName = 'your program';
+    let courseCode: string | null = null;
     if (rows[0].class_id) {
-      const { data: cls } = await supabase.from('classes').select('class_name').eq('id', rows[0].class_id).maybeSingle();
+      const { data: cls } = await supabase.from('classes').select('class_name, course_code').eq('id', rows[0].class_id).maybeSingle();
       if (cls?.class_name) programName = cls.class_name;
+      courseCode = cls?.course_code ?? null;
     }
 
     // Anything on this enrollment still unpaid -> tell them what's left.
@@ -98,8 +101,10 @@ export async function sendTuitionReceiptEmail(transactionIds: string[]): Promise
       programName,
       totalPaid: formatCurrency(totalCents),
       paymentDate: formatDate(paymentDate, 'date'),
-      balanceMessage:
-        remainingCents > 0
+      // Paramedic plans are set per student by staff, so never state a balance or "paid in full".
+      balanceMessage: isParamedic(courseCode)
+        ? PAYMENT_PLAN_NOTE
+        : remainingCents > 0
           ? `Your remaining balance for this program is ${formatCurrency(remainingCents)}.`
           : 'Your tuition for this program is now paid in full.',
       currentYear: String(new Date().getFullYear()),

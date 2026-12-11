@@ -11,6 +11,7 @@ import {
   payAllRemaining,
   type StudentInvoice,
 } from "@/lib/student-billing";
+import { hideVoidedParamedicBills } from "@/lib/paramedic-display";
 import { formatCurrency } from "@midwestea/utils";
 
 const STATUS_LABEL: Record<string, string> = {
@@ -62,7 +63,7 @@ function StudentBillingPageContent() {
       if (fetchError) {
         setError(fetchError);
       } else {
-        setInvoices(fetched);
+        setInvoices(fetched ? hideVoidedParamedicBills(fetched) : fetched);
       }
       setLoading(false);
     };
