@@ -129,7 +129,8 @@ export type PrerequisiteItemStatus =
   | "expired"
   | "needs_resubmission"
   | "optional"
-  | "expires_before_class_starts";
+  | "expires_before_class_starts"
+  | "superseded";
 
 export type RosterPrerequisiteStatus = "approved" | "needs-review" | "needs-reminder";
 
@@ -894,6 +895,8 @@ export type StudentPrerequisiteRow = {
   type: string;
   status: PrerequisiteItemStatus;
   submissionId: string | null;
+  /** Live mode: the latest credential with an uploaded file, for viewing it. */
+  fileCredentialId?: string | null;
 };
 
 /** Required items for this student, with status even when they have not started. */

@@ -5,6 +5,7 @@ import { FileText } from "lucide-react";
 import { Text } from "@/components/admin-migrate/patterns/primitives/Text";
 import { Modal } from "@/components/admin-migrate/patterns/shared/Modal";
 import { ClassSidebarSection } from "../classes/ClassSidebarSection";
+import { CredentialFileFrame } from "../classes/CredentialFile";
 import type { StudentDocument } from "./types";
 
 export type StudentDocumentsCardProps = {
@@ -79,7 +80,9 @@ export function StudentDocumentsCard({ documents }: StudentDocumentsCardProps) {
         title={selected?.name ?? "Document"}
         fullScreenInset={64}
       >
-        {selected ? (
+        {selected?.credentialId ? (
+          <CredentialFileFrame credentialId={selected.credentialId} title={selected.name} />
+        ) : selected ? (
           <iframe
             src={`${selected.href}#toolbar=0&navpanes=0`}
             title={selected.name}

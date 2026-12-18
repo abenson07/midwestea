@@ -2,7 +2,9 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { createSupabaseClient } from "@midwestea/utils";
-import type { ClassPrerequisiteSubmission } from "./classMocks";
+import type { PrerequisiteStatus } from "@midwestea/types";
+import type { ClassPrerequisiteSubmission, StudentPrerequisiteRow } from "./classMocks";
+import { itemStatusFromEvaluation } from "./prerequisiteStatus";
 import { ClassInfoBox } from "./ClassInfoBox";
 import { ClassDetailsCard } from "./ClassDetailsCard";
 import { ClassPrerequisitesQueue } from "./ClassPrerequisitesQueue";
@@ -70,6 +72,9 @@ export function ClassOverviewPage({
   const [missingPrerequisitesByStudent, setMissingPrerequisitesByStudent] = useState<Map<string, MissingPrerequisite[]>>(
     new Map(),
   );
+  const [livePrerequisiteRowsByStudent, setLivePrerequisiteRowsByStudent] = useState<
+    Map<string, StudentPrerequisiteRow[]>
+  >(new Map());
   const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
   const [reviewSubmissionId, setReviewSubmissionId] = useState<string | null>(null);
 
@@ -135,8 +140,9 @@ export function ClassOverviewPage({
           items: Array<{
             prerequisite_type_id: string;
             is_required: boolean;
-            status: string;
+            status: PrerequisiteStatus;
             prerequisite_type?: { name?: string } | null;
+            credential?: { id: string; file_url: string | null } | null;
           }>;
         };
       }>;
@@ -149,6 +155,23 @@ export function ClassOverviewPage({
             .map((item) => ({ typeId: item.prerequisite_type_id, name: item.prerequisite_type?.name ?? "Document" })),
         );
       }
+      const liveRows = new Map<string, StudentPrerequisiteRow[]>();
+      for (const row of rows) {
+        liveRows.set(
+          row.student_id,
+          row.evaluation.items.map((item) => {
+            const status = itemStatusFromEvaluation(item.status);
+            const credentialId = item.credential?.id ?? null;
+            return {
+              type: item.prerequisite_type?.name ?? "Document",
+              status,
+              submissionId: status === "pending_review" ? credentialId : null,
+              fileCredentialId: item.credential?.file_url ? credentialId : null,
+            };
+          }),
+        );
+      }
+      setLivePrerequisiteRowsByStudent(liveRows);
       setMissingPrerequisitesByStudent(missing);
       setUnmetPrerequisiteStudentIds(
         new Set(rows.filter((row) => !row.evaluation.allRequiredSatisfied).map((row) => row.student_id)),
@@ -284,6 +307,7 @@ export function ClassOverviewPage({
             className={classDetail.title}
             student={selectedStudent}
             requiredPrerequisites={classDetail.prerequisites}
+            livePrerequisites={live ? (livePrerequisiteRowsByStudent.get(selectedStudent.id) ?? []) : undefined}
             missingPrerequisiteTypeIds={
               live
                 ? Object.fromEntries(

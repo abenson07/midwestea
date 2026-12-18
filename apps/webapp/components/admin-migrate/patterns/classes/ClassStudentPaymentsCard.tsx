@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { Bell, ClipboardCheck, FileCheck, MoreHorizontal, X } from "lucide-react";
+import { Bell, ClipboardCheck, Eye, FileCheck, MoreHorizontal, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { toast } from "sonner";
 import { useAdminBasePath, useIsNewAdminMigrate } from "@/components/admin-migrate/patterns/client-templates/shared";
@@ -10,6 +10,7 @@ import { Button } from "@/components/admin-migrate/patterns/primitives/Button";
 import { IconButton } from "@/components/admin-migrate/patterns/shared/IconButton";
 import { Dropdown, DropdownItem } from "@/components/admin-migrate/patterns/shared/dropdown";
 import { ClassSidebarSection } from "./ClassSidebarSection";
+import { CredentialFileModal } from "./CredentialFile";
 import {
   classInvoicesForStudent,
   enrollmentInvoiceSummary,
@@ -40,6 +41,8 @@ export type ClassStudentPaymentsCardProps = {
   className: string;
   student: ClassRosterRow;
   requiredPrerequisites?: string[];
+  /** Live mode: this student's real prerequisite rows, from the class evaluator. */
+  livePrerequisites?: StudentPrerequisiteRow[];
   /** Live mode: prerequisite type id by name for documents this student has not submitted. */
   missingPrerequisiteTypeIds?: Record<string, string>;
   onClose: () => void;
@@ -161,6 +164,7 @@ function PrerequisiteRow({
   prerequisiteTypeId,
   live,
   onReview,
+  onView,
 }: {
   row: StudentPrerequisiteRow;
   studentName: string;
@@ -170,8 +174,11 @@ function PrerequisiteRow({
   prerequisiteTypeId?: string;
   live: boolean;
   onReview?: (submissionId: string) => void;
+  onView?: (row: StudentPrerequisiteRow) => void;
 }) {
   const [sending, setSending] = useState(false);
+  // Pending items open in the review modal, which already shows the file.
+  const canView = Boolean(row.fileCredentialId) && row.status !== "pending_review";
 
   async function remind() {
     if (!live) {
@@ -205,36 +212,47 @@ function PrerequisiteRow({
       <Text size="sm" style={{ minWidth: 0, overflow: "hidden", textOverflow: "ellipsis" }}>
         {row.type}
       </Text>
-      {row.status === "approved" ? (
-        <span style={{ color: PREREQUISITE_STATUS_COLOR.approved, fontSize: 12, fontWeight: 500 }}>
-          {PREREQUISITE_STATUS_LABEL.approved}
-        </span>
-      ) : row.status === "expired" || row.status === "needs_resubmission" ? (
-        <span style={{ color: PREREQUISITE_STATUS_COLOR[row.status], fontSize: 12, fontWeight: 500 }}>
-          {PREREQUISITE_STATUS_LABEL[row.status]}
-        </span>
-      ) : row.status === "optional" ? (
-        <span style={{ color: PREREQUISITE_STATUS_COLOR.optional, fontSize: 12, fontWeight: 500 }}>
-          {PREREQUISITE_STATUS_LABEL.optional}
-        </span>
-      ) : row.status === "pending_review" && row.submissionId ? (
-        <Button
-          label="Review"
-          variant="secondary"
-          size="sm"
-          icon={<ClipboardCheck size={13} strokeWidth={1.75} />}
-          onClick={() => onReview?.(row.submissionId!)}
-        />
-      ) : (
-        <Button
-          label={sending ? "Sending…" : "Remind"}
-          variant="secondary"
-          size="sm"
-          icon={<Bell size={13} strokeWidth={1.75} />}
-          disabled={sending}
-          onClick={remind}
-        />
-      )}
+      <div style={{ display: "flex", alignItems: "center", gap: 6, flexShrink: 0 }}>
+        {canView ? (
+          <IconButton
+            label={`View ${row.type}`}
+            variant="ghost"
+            size="sm"
+            icon={<Eye size={14} strokeWidth={1.75} />}
+            onClick={() => onView?.(row)}
+          />
+        ) : null}
+        {row.status === "approved" ? (
+          <span style={{ color: PREREQUISITE_STATUS_COLOR.approved, fontSize: 12, fontWeight: 500 }}>
+            {PREREQUISITE_STATUS_LABEL.approved}
+          </span>
+        ) : row.status === "expired" || row.status === "needs_resubmission" ? (
+          <span style={{ color: PREREQUISITE_STATUS_COLOR[row.status], fontSize: 12, fontWeight: 500 }}>
+            {PREREQUISITE_STATUS_LABEL[row.status]}
+          </span>
+        ) : row.status === "optional" ? (
+          <span style={{ color: PREREQUISITE_STATUS_COLOR.optional, fontSize: 12, fontWeight: 500 }}>
+            {PREREQUISITE_STATUS_LABEL.optional}
+          </span>
+        ) : row.status === "pending_review" && row.submissionId ? (
+          <Button
+            label="Review"
+            variant="secondary"
+            size="sm"
+            icon={<ClipboardCheck size={13} strokeWidth={1.75} />}
+            onClick={() => onReview?.(row.submissionId!)}
+          />
+        ) : (
+          <Button
+            label={sending ? "Sending…" : "Remind"}
+            variant="secondary"
+            size="sm"
+            icon={<Bell size={13} strokeWidth={1.75} />}
+            disabled={sending}
+            onClick={remind}
+          />
+        )}
+      </div>
     </div>
   );
 }
@@ -253,6 +271,7 @@ export function ClassStudentPaymentsCard({
   className,
   student,
   requiredPrerequisites,
+  livePrerequisites,
   missingPrerequisiteTypeIds,
   onClose,
   onRemove,
@@ -266,7 +285,8 @@ export function ClassStudentPaymentsCard({
   const invoices = classInvoicesForStudent(classId, student.name, transactions);
   const summary = enrollmentInvoiceSummary(invoices);
   const { featured, supplemental } = splitStudentInvoices(invoices);
-  const prerequisites = studentPrerequisiteRows(classId, student.id, requiredPrerequisites);
+  const prerequisites = livePrerequisites ?? studentPrerequisiteRows(classId, student.id, requiredPrerequisites);
+  const [viewing, setViewing] = useState<StudentPrerequisiteRow | null>(null);
 
   return (
     <ClassSidebarSection
@@ -333,11 +353,17 @@ export function ClassStudentPaymentsCard({
                 prerequisiteTypeId={missingPrerequisiteTypeIds?.[row.type]}
                 live={live}
                 onReview={onReviewPrerequisite}
+                onView={setViewing}
               />
             ))}
           </div>
         </>
       ) : null}
+      <CredentialFileModal
+        credentialId={viewing?.fileCredentialId ?? null}
+        title={viewing ? `${viewing.type} — ${student.name}` : "Document"}
+        onClose={() => setViewing(null)}
+      />
 
       <div style={{ display: "flex", flexDirection: "column", gap: 8, paddingTop: 8 }}>
         <div style={{ display: "flex", gap: 8 }}>
