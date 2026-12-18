@@ -56,6 +56,8 @@ export type StudentDocument = {
   href: string;
   classId?: string;
   date: string;
+  /** Live mode: an uploaded prerequisite file, opened through the credential file route. */
+  credentialId?: string;
 };
 
 export type EnrollmentPaymentStatus =

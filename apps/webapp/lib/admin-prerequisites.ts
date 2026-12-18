@@ -93,6 +93,76 @@ export async function getPendingReviewQueue(
   return { rows, error: null };
 }
 
+export interface StudentSubmissionRow {
+  credential_id: string;
+  student_id: string;
+  class_id: string | null;
+  class_name: string | null;
+  prerequisite_type_id: string;
+  prerequisite_type_name: string;
+  review_status: StudentCredential['review_status'];
+  rejection_reason: string | null;
+  has_file: boolean;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  issued_at: string | null;
+  expires_at: string | null;
+}
+
+/**
+ * Every submission one student has made, across all prerequisite types and
+ * classes, newest first. Includes superseded rows so admins can see history.
+ * Storage paths are never returned -- callers open files through the
+ * /api/prerequisites/credentials/[id]/file route.
+ */
+export async function getStudentSubmissions(
+  supabase: SupabaseClient,
+  studentId: string
+): Promise<{ rows: StudentSubmissionRow[]; error: string | null }> {
+  const { data, error } = await supabase
+    .from('student_credentials')
+    .select(
+      `
+      id,
+      student_id,
+      prerequisite_type_id,
+      review_status,
+      rejection_reason,
+      file_url,
+      submitted_at,
+      reviewed_at,
+      issued_at,
+      expires_at,
+      prerequisite_type:prerequisite_types(name),
+      class:classes(id, class_name)
+      `
+    )
+    .eq('student_id', studentId)
+    .order('submitted_at', { ascending: false });
+
+  if (error) {
+    return { rows: [], error: error.message };
+  }
+
+  const rows: StudentSubmissionRow[] = ((data || []) as any[]).map((r) => ({
+    credential_id: r.id,
+    student_id: r.student_id,
+    class_id: r.class?.id ?? null,
+    class_name: r.class?.class_name ?? null,
+    prerequisite_type_id: r.prerequisite_type_id,
+    prerequisite_type_name: r.prerequisite_type?.name ?? 'Unknown prerequisite',
+    review_status: r.review_status,
+    rejection_reason: r.rejection_reason ?? null,
+    has_file: Boolean(r.file_url),
+    submitted_at: r.submitted_at ?? null,
+    reviewed_at: r.reviewed_at ?? null,
+    issued_at: r.issued_at ?? null,
+    expires_at: r.expires_at ?? null,
+  }));
+
+  return { rows, error: null };
+}
+
 /**
  * Every submission for one student + prerequisite type, newest first,
  * including superseded rows. Used to render "Show earlier submissions".

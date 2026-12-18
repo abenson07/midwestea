@@ -504,6 +504,8 @@ export type StudentPrerequisiteSubmissionRow = {
   expiresOn?: string;
   submittedOn?: string;
   rejectionReason?: string;
+  /** Live mode: the submission's uploaded file, for viewing it. */
+  fileCredentialId?: string | null;
 };
 
 /** Full submission history (current + earlier attempts) across every class, for one student. */

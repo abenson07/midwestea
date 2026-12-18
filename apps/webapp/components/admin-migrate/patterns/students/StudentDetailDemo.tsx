@@ -17,6 +17,7 @@ import { StudentInvoicesPage } from "./StudentInvoicesPage";
 import { StudentPrerequisiteSubmissionsPage } from "./StudentPrerequisiteSubmissionsPage";
 import { StudentMessageModal } from "./StudentMessageModal";
 import { studentById, studentPrerequisiteSubmissionRows } from "./studentData";
+import { toSubmissionHistoryRow, useStudentSubmissions } from "./useStudentSubmissions";
 import type { StudentEnrollment, StudentRecord } from "./types";
 import { TransactionRowsProvider } from "../payments/useTransactions";
 import type { TransactionRow } from "@/data/mocks/transactions";
@@ -92,6 +93,7 @@ function StudentDetailDemoInner({
   const student = studentProp ?? (live ? undefined : studentById(studentId));
   const view = viewFromPath(pathname ?? "", studentRoot);
   const [messageOpen, setMessageOpen] = useState(false);
+  const { rows: liveSubmissionRows } = useStudentSubmissions(studentId, live && view === "prerequisites");
 
   function changeView(next: StudentDetailView) {
     router.push(hrefForView(studentRoot, next));
@@ -175,7 +177,7 @@ function StudentDetailDemoInner({
           </div>
         ) : view === "prerequisites" ? (
           <StudentPrerequisiteSubmissionsPage
-            rows={live ? [] : studentPrerequisiteSubmissionRows(student.id)}
+            rows={live ? liveSubmissionRows.map(toSubmissionHistoryRow) : studentPrerequisiteSubmissionRows(student.id)}
           />
         ) : (
           <div style={{ height: "100%", minHeight: 0, overflow: "hidden" }}>

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { Wallet } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,7 @@ import { useAdminBasePath, useIsNewAdminMigrate } from "@/components/admin-migra
 import { StudentInfoBox } from "./StudentInfoBox";
 import { StudentDetailsCard } from "./StudentDetailsCard";
 import { StudentDocumentsCard } from "./StudentDocumentsCard";
+import { toPendingSubmissions, toStudentDocuments, useStudentSubmissions } from "./useStudentSubmissions";
 import { StudentClassesSection } from "./StudentClassesSection";
 import { StudentClassInvoicesCard } from "./StudentClassInvoicesCard";
 import {
@@ -50,11 +51,15 @@ export function StudentOverviewPage({
   const basePath = useAdminBasePath();
   const live = useIsNewAdminMigrate();
   const { transactions, updateTransaction } = useTransactions();
-  const submissions = live ? [] : pendingPrereqsForStudent(student.id);
+  const { rows: liveSubmissionRows, refetch: refetchSubmissions } = useStudentSubmissions(student.id, live);
+  const submissions = useMemo(
+    () => (live ? toPendingSubmissions(liveSubmissionRows, student.name) : pendingPrereqsForStudent(student.id)),
+    [live, liveSubmissionRows, student.name, student.id],
+  );
   const pastDue = transactions.filter(
     (row) => row.studentId === student.id && getTransactionListStatus(row) === "past_due",
   );
-  const documents = live ? [] : documentsForStudent(student.id);
+  const documents = live ? toStudentDocuments(liveSubmissionRows) : documentsForStudent(student.id);
   const activity = live ? [] : activityForStudent(student.id);
 
   const [selectedClassId, setSelectedClassId] = useState<string | null>(null);
@@ -177,7 +182,10 @@ export function StudentOverviewPage({
             gap: OVERVIEW_GRID.gap,
           }}
         >
-          <ClassPrerequisitesQueue submissions={submissions} />
+          <ClassPrerequisitesQueue
+            submissions={submissions}
+            onReviewed={live ? () => void refetchSubmissions() : undefined}
+          />
           <ClassBanner
             icon={<Wallet size={16} strokeWidth={1.75} />}
             label={
